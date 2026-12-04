@@ -55,6 +55,8 @@ export const signup = async (req, res) => {
             secure: process.env.NODE_ENV === "production"
         })
 
+        // never send the password hash back to the client
+        newUser.password = undefined;
         res.status(201).json({ success: true, user: newUser });
 
     } catch (error) {
@@ -87,6 +89,8 @@ export const login = async (req, res) => {
             sameSite: "strict",
             secure: process.env.NODE_ENV === "production"
         })
+        // never send the password hash back to the client
+        user.password = undefined;
         res.status(200).json({ success: true, user });
     } catch (error) {
         console.log("Error in login controller", error.message);
@@ -107,7 +111,7 @@ export const logout = async (req, res) => {
 
 export const onboard = async (req, res) => {
     try {
-        const userId = req.user;
+        const userId = req.user._id;
 
         const { fullName, bio, nativeLanguage, learningLanguage, location } = req.body;
 
@@ -130,7 +134,7 @@ export const onboard = async (req, res) => {
                 isOnboarded: true,
             },
             { new: true }
-        );
+        ).select("-password");
 
         if (!updatedUser) return res.status(404).json({ message: "User not found" });
 
@@ -142,7 +146,7 @@ export const onboard = async (req, res) => {
             });
             console.log(`Stream user updated after onboarding for ${updatedUser.fullName}`);
         } catch (error) {
-            console.log("Error updating Stream user during onboarding:", streamError.message);
+            console.log("Error updating Stream user during onboarding:", error.message);
         }
 
         res.status(200).json({ success: true, user: updatedUser });
