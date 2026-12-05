@@ -3,8 +3,8 @@ import FriendRequest from "../models/FriendRequest.js";
 
 export const getRecommendedUsers = async (req, res) => {
     try {
-        const currentUser = req.body;
-        const currentUserId = req.body.id;
+        const currentUser = req.user;
+        const currentUserId = req.user._id;
 
         const recommendedUsers = await User.find({
             $and: [
@@ -12,7 +12,7 @@ export const getRecommendedUsers = async (req, res) => {
                 { _id: { $nin: currentUser.friends } },
                 { isOnboarded: true }
             ]
-        });
+        }).select("-password");
 
         res.status(200).json(recommendedUsers);
     } catch (error) {
@@ -39,7 +39,7 @@ export const sendFriendRequest = async (req, res) => {
         const myId = req.user.id;
         const { id: recipientId } = req.params;
 
-        if (my == recipientId) {
+        if (myId === recipientId) {
             return res.status(400).json({ message: "You cannot send friend request to yourself" });
         }
 
@@ -48,7 +48,7 @@ export const sendFriendRequest = async (req, res) => {
             return res.status(404).json({ message: "Recipient not found" });
         }
 
-        if (recipient.friends.includes(myId)) {
+        if (recipient.friends.some((friendId) => friendId.toString() === myId)) {
             return res.status(400).json({ message: "You are already friends with this user" });
         }
 
@@ -60,7 +60,7 @@ export const sendFriendRequest = async (req, res) => {
         });
 
         if (existingRequest) {
-            res.status(400).json({ message: "A friend request already exists between you and this user" });
+            return res.status(400).json({ message: "A friend request already exists between you and this user" });
         }
 
         const friendRequest = await FriendRequest.create({
