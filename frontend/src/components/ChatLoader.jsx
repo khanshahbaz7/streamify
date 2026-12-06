@@ -1,12 +1,16 @@
-import { LoaderIcon } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
-function ChatLoader() {
-  return (
-    <div className="h-screen flex flex-col items-center justify-center p-4">
-      <LoaderIcon className="animate-spin size-10 text-primary" />
-      <p className="mt-4 text-center text-lg font-mono">Connecting to chat...</p>
-    </div>
-  );
-}
+const ChatLoader = () => (
+  <div
+    className="flex h-full flex-col items-center justify-center gap-3 p-4"
+    role="status"
+    aria-live="polite"
+  >
+    <Loader2 className="size-6 animate-spin text-accent-strong" aria-hidden="true" />
+    <p className="text-caption text-content-secondary">
+      Connecting to the conversation…
+    </p>
+  </div>
+);
 
 export default ChatLoader;

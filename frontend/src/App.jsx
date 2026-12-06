@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from "react-router";
+import { Toaster } from "react-hot-toast";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import SignUpPage from "./pages/SignUpPage";
@@ -6,33 +7,38 @@ import OnboardingPage from "./pages/OnboardingPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import ChatPage from "./pages/ChatPage";
 import CallPage from "./pages/CallPage";
-import { Toaster } from "react-hot-toast";
-import useAuthUser from "./hooks/useAuthUser";
+import DiscoverPage from "./pages/DiscoverPage";
+import FriendsPage from "./pages/FriendsPage";
+import ProfilePage from "./pages/ProfilePage";
+import SettingsPage from "./pages/SettingsPage";
+import AppLayout from "./components/layout/AppLayout";
 import PageLoader from "./components/PageLoader";
-import Layout from "./components/Layout";
-import { useThemeStore } from "./store/useThemeStore";
+import useAuthUser from "./hooks/useAuthUser";
 
 const App = () => {
   const { isLoading, authUser } = useAuthUser();
-  const {theme} = useThemeStore();
 
   const isAuthenticated = Boolean(authUser);
-  const isOnboarded = authUser?.isOnboarded;
+  const isOnboarded = Boolean(authUser?.isOnboarded);
 
   if (isLoading) return <PageLoader />;
 
+  const appRoute = (element) => {
+    if (!isAuthenticated) return <Navigate to="/login" replace />;
+    if (!isOnboarded) return <Navigate to="/onboarding" replace />;
+    return <AppLayout>{element}</AppLayout>;
+  };
+
   return (
-    <div className="h-screen" data-theme={theme}>
+    <>
       <Routes>
         <Route
-          path="/"
+          path="/login"
           element={
-            isAuthenticated && isOnboarded ? (
-              <Layout showSidebar={true}>
-                <HomePage />
-              </Layout>
+            !isAuthenticated ? (
+              <LoginPage />
             ) : (
-              <Navigate to={!isAuthenticated ? "/login" : "/onboarding"} />
+              <Navigate to={isOnboarded ? "/" : "/onboarding"} replace />
             )
           }
         />
@@ -42,52 +48,7 @@ const App = () => {
             !isAuthenticated ? (
               <SignUpPage />
             ) : (
-              <Navigate to={isOnboarded ? "/" : "/onboarding"} />
-            )
-          }
-        />
-        <Route
-          path="/login"
-          element={
-            !isAuthenticated ? (
-              <LoginPage />
-            ) : (
-              <Navigate to={isOnboarded ? "/" : "/onboarding"} />
-            )
-          }
-        />
-        <Route
-          path="/notifications"
-          element={
-            isAuthenticated && isOnboarded ? (
-              <Layout showSidebar={true}>
-                <NotificationsPage />
-              </Layout>
-            ) : (
-              <Navigate to={!isAuthenticated ? "/login" : "/onboarding"} />
-            )
-          }
-        />
-        <Route
-          path="/call/:id"
-          element={
-            isAuthenticated && isOnboarded ? (
-              <CallPage />
-            ) : (
-              <Navigate to={!isAuthenticated ? "/login" : "/onboarding"} />
-            )
-          }
-        />
-
-        <Route
-          path="/chat/:id"
-          element={
-            isAuthenticated && isOnboarded ? (
-              <Layout showSidebar={false}>
-                <ChatPage />
-              </Layout>
-            ) : (
-              <Navigate to={!isAuthenticated ? "/login" : "/onboarding"} />
+              <Navigate to={isOnboarded ? "/" : "/onboarding"} replace />
             )
           }
         />
@@ -95,21 +56,57 @@ const App = () => {
         <Route
           path="/onboarding"
           element={
-            isAuthenticated ? (
-              !isOnboarded ? (
-                <OnboardingPage />
-              ) : (
-                <Navigate to="/" />
-              )
+            !isAuthenticated ? (
+              <Navigate to="/login" replace />
+            ) : isOnboarded ? (
+              <Navigate to="/" replace />
             ) : (
-              <Navigate to="/login" />
+              <OnboardingPage />
             )
           }
         />
+
+        <Route path="/" element={appRoute(<HomePage />)} />
+        <Route path="/discover" element={appRoute(<DiscoverPage />)} />
+        <Route path="/friends" element={appRoute(<FriendsPage />)} />
+        <Route path="/messages" element={appRoute(<ChatPage />)} />
+        <Route path="/chat/:id" element={appRoute(<ChatPage />)} />
+        <Route
+          path="/notifications"
+          element={appRoute(<NotificationsPage />)}
+        />
+        <Route path="/profile" element={appRoute(<ProfilePage />)} />
+        <Route path="/settings" element={appRoute(<SettingsPage />)} />
+
+        <Route
+          path="/call/:id"
+          element={
+            !isAuthenticated ? (
+              <Navigate to="/login" replace />
+            ) : isOnboarded ? (
+              <CallPage />
+            ) : (
+              <Navigate to="/onboarding" replace />
+            )
+          }
+        />
+
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
 
-      <Toaster />
-    </div>
+      <Toaster
+        position="top-center"
+        toastOptions={{
+          style: {
+            background: "var(--surface)",
+            color: "var(--text-primary)",
+            border: "1px solid var(--border)",
+            borderRadius: "10px",
+            fontSize: "13px",
+          },
+        }}
+      />
+    </>
   );
 };
 

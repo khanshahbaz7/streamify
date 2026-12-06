@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { signup } from "../lib/api"
 
-const useSignup = (signupData) => {
+const useSignup = () => {
     const queryClient = useQueryClient();
     const {mutate, isPending, error} = useMutation({
         mutationFn: signup,

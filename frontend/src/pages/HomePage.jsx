@@ -1,186 +1,222 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import {
-  CheckCircleIcon,
-  MapPinIcon,
-  UserPlusIcon,
-  UsersIcon,
-} from "lucide-react";
+import { useMemo } from "react";
 import { Link } from "react-router";
 import {
-  getOutgoingFriendReqs,
-  getRecommendedUsers,
-  getUserFriends,
-  sendFriendRequest,
-} from "../lib/api";
-
-import FriendCard, { getLanguageFlag } from "../components/FriendCard";
-import NoFriendsFound from "../components/NoFriendsFound";
-import { capitialize } from "../lib/utils";
+  ArrowRight,
+  CheckCircle2,
+  MessagesSquare,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import useAuthUser from "../hooks/useAuthUser";
+import {
+  useFriends,
+  useOutgoingFriendRequests,
+  useRecommendedUsers,
+  useSendFriendRequest,
+} from "../hooks/useUsers";
+import { Avatar } from "../components/ui/Avatar";
+import { Button } from "../components/ui/Button";
+import { UserCard } from "../components/users/UserCard";
+import { LanguageBadge } from "../components/users/LanguageBadge";
+import { CardSkeleton, Skeleton } from "../components/ui/Skeleton";
+import { EmptyState } from "../components/ui/EmptyState";
+import { capitialize, firstName, greeting } from "../lib/utils";
 
 const HomePage = () => {
-  const queryClient = useQueryClient();
-  const [outgoingRequestIds, setOutgoingRequestIds] = useState(new Set());
+  const { authUser } = useAuthUser();
+  const friendsQuery = useFriends();
+  const usersQuery = useRecommendedUsers();
+  const outgoingQuery = useOutgoingFriendRequests();
+  const { mutate: sendRequest, isPending } = useSendFriendRequest();
 
-  const { data: friends = [], isLoading: loadingFriends } = useQuery({
-    queryKey: ["friends"],
-    queryFn: getUserFriends,
-  });
+  const friends = friendsQuery.data ?? [];
+  const recommended = usersQuery.data ?? [];
 
-  const { data: recommendedUsers = [], isLoading: loadingUsers } = useQuery({
-    queryKey: ["users"],
-    queryFn: getRecommendedUsers,
-  });
-
-  const { data: outgoingFriendReqs } = useQuery({
-    queryKey: ["outgoingFriendReqs"],
-    queryFn: getOutgoingFriendReqs,
-  });
-
-  const { mutate: sendRequestMutation, isPending } = useMutation({
-    mutationFn: sendFriendRequest,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["outgoingFriendReqs"] }),
-  });
-
-  useEffect(() => {
-    const outgoingIds = new Set();
-    if (outgoingFriendReqs && outgoingFriendReqs.length > 0) {
-      outgoingFriendReqs.forEach((req) => {
-        outgoingIds.add(req.recipient._id);
-      });
-      setOutgoingRequestIds(outgoingIds);
-    }
-  }, [outgoingFriendReqs]);
+  const outgoingIds = useMemo(
+    () => new Set((outgoingQuery.data ?? []).map((req) => req.recipient?._id)),
+    [outgoingQuery.data],
+  );
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      <div className="container mx-auto space-y-10">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
-            Your Friends
-          </h2>
-          <Link to="/notifications" className="btn btn-outline btn-sm">
-            <UsersIcon className="mr-2 size-4" />
-            Friend Requests
+    <div className="page-container space-y-8">
+      <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-h1">
+            {greeting()}, {firstName(authUser?.fullName) || "there"}
+          </h1>
+          <p className="mt-1 text-body text-content-secondary">
+            Here's what's happening in your language exchange.
+          </p>
+        </div>
+        <Link
+          to="/discover"
+          className="inline-flex h-8 items-center gap-2 self-start rounded-md border border-border bg-surface px-3 text-caption font-semibold text-content transition-colors hover:bg-surface-secondary"
+        >
+          Find people
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-[1fr_320px]">
+        <div className="surface-card p-5">
+          <p className="text-micro font-medium uppercase tracking-wider text-content-secondary">
+            Your exchange
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <LanguageBadge language={authUser?.nativeLanguage} kind="native" />
+            <ArrowRight
+              className="size-4 text-content-secondary"
+              aria-hidden="true"
+            />
+            <LanguageBadge
+              language={authUser?.learningLanguage}
+              kind="learning"
+            />
+          </div>
+          <p className="mt-3 text-body text-content-secondary">
+            {authUser?.nativeLanguage && authUser?.learningLanguage
+              ? `You speak ${capitialize(authUser.nativeLanguage)} and you're learning ${capitialize(authUser.learningLanguage)}.`
+              : "Complete your profile to show your languages."}
+          </p>
+          <Link
+            to="/profile"
+            className="mt-4 inline-flex text-caption font-medium text-accent-strong hover:underline"
+          >
+            Edit profile
           </Link>
         </div>
 
-        {loadingFriends ? (
-          <div className="flex justify-center py-12">
-            <span className="loading loading-spinner loading-lg" />
+        <div className="surface-card p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-micro font-medium uppercase tracking-wider text-content-secondary">
+              Friends
+            </p>
+            <Link
+              to="/friends"
+              className="text-caption font-medium text-accent-strong hover:underline"
+            >
+              View all
+            </Link>
           </div>
-        ) : friends.length === 0 ? (
-          <NoFriendsFound />
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {friends.map((friend) => (
-              <FriendCard key={friend._id} friend={friend} />
+
+          {friendsQuery.isLoading ? (
+            <div className="mt-4 space-y-3">
+              <Skeleton className="h-8 w-3/5" />
+              <Skeleton className="h-8 w-2/5" />
+            </div>
+          ) : friends.length === 0 ? (
+            <p className="mt-3 text-body text-content-secondary">
+              No friends yet. Send a request to get started.
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {friends.slice(0, 4).map((friend) => (
+                <li key={friend._id}>
+                  <Link
+                    to={`/chat/${friend._id}`}
+                    className="flex items-center gap-2.5 rounded-md p-1.5 transition-colors hover:bg-surface-secondary"
+                  >
+                    <Avatar
+                      src={friend.profilePic}
+                      name={friend.fullName}
+                      size="sm"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-body text-content">
+                        {friend.fullName}
+                      </span>
+                      <span className="block truncate text-micro text-content-secondary">
+                        {friend.learningLanguage
+                          ? `Learning ${capitialize(friend.learningLanguage)}`
+                          : "Ready to chat"}
+                      </span>
+                    </span>
+                    <MessagesSquare
+                      className="size-4 shrink-0 text-content-secondary"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      <section>
+        <div className="mb-4 flex items-end justify-between gap-3">
+          <div>
+            <h2 className="text-h2">People to meet</h2>
+            <p className="mt-1 text-body text-content-secondary">
+              Learners you're not connected with yet.
+            </p>
+          </div>
+          <Link
+            to="/discover"
+            className="hidden text-caption font-medium text-accent-strong hover:underline sm:block"
+          >
+            Browse all
+          </Link>
+        </div>
+
+        {usersQuery.isLoading ? (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <CardSkeleton key={index} />
             ))}
           </div>
-        )}
-
-        <section>
-          <div className="mb-6 sm:mb-8">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                  Meet New Learners
-                </h2>
-                <p className="opacity-70">
-                  Discover perfect language exchange partners based on your
-                  profile
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {loadingUsers ? (
-            <div className="flex justify-center py-12">
-              <span className="loading loading-spinner loading-lg" />
-            </div>
-          ) : recommendedUsers.length === 0 ? (
-            <div className="card bg-base-200 p-6 text-center">
-              <h3 className="font-semibold text-lg mb-2">
-                No recommendations available
-              </h3>
-              <p className="text-base-content opacity-70">
-                Check back later for new language partners!
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {recommendedUsers.map((user) => {
-                const hasRequestBeenSent = outgoingRequestIds.has(user._id);
-
-                return (
-                  <div
-                    key={user._id}
-                    className="card bg-base-200 hover:shadow-lg transition-all duration-300"
-                  >
-                    <div className="card-body p-5 space-y-4">
-                      <div className="flex items-center gap-3">
-                        <div className="avatar size-16 rounded-full">
-                          <img src={user.profilePic} alt={user.fullName} />
-                        </div>
-
-                        <div>
-                          <h3 className="font-semibold text-lg">
-                            {user.fullName}
-                          </h3>
-                          {user.location && (
-                            <div className="flex items-center text-xs opacity-70 mt-1">
-                              <MapPinIcon className="size-3 mr-1" />
-                              {user.location}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Languages with flags */}
-                      <div className="flex flex-wrap gap-1.5">
-                        <span className="badge badge-secondary">
-                          {getLanguageFlag(user.nativeLanguage)}
-                          Native: {capitialize(user.nativeLanguage)}
-                        </span>
-                        <span className="badge badge-outline">
-                          {getLanguageFlag(user.learningLanguage)}
-                          Learning: {capitialize(user.learningLanguage)}
-                        </span>
-                      </div>
-
-                      {user.bio && (
-                        <p className="text-sm opacity-70">{user.bio}</p>
+        ) : usersQuery.isError ? (
+          <EmptyState
+            icon={Users}
+            title="We couldn't load suggestions"
+            description="Check your connection and try again."
+            action={
+              <Button variant="outline" onClick={() => usersQuery.refetch()}>
+                Try again
+              </Button>
+            }
+          />
+        ) : recommended.length === 0 ? (
+          <EmptyState
+            icon={Users}
+            title="No new faces right now"
+            description="You're connected with everyone we know about. Check back soon."
+          />
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {recommended.slice(0, 6).map((user) => {
+              const sent = outgoingIds.has(user._id);
+              return (
+                <UserCard
+                  key={user._id}
+                  user={user}
+                  action={
+                    <Button
+                      size="sm"
+                      variant={sent ? "secondary" : "primary"}
+                      fullWidth
+                      disabled={sent || isPending}
+                      onClick={() => sendRequest(user._id)}
+                    >
+                      {sent ? (
+                        <>
+                          <CheckCircle2 className="size-4" aria-hidden="true" />
+                          Request sent
+                        </>
+                      ) : (
+                        <>
+                          <UserPlus className="size-4" aria-hidden="true" />
+                          Add friend
+                        </>
                       )}
-
-                      {/* Action button */}
-                      <button
-                        className={`btn w-full mt-2 ${
-                          hasRequestBeenSent ? "btn-disabled" : "btn-primary"
-                        } `}
-                        onClick={() => sendRequestMutation(user._id)}
-                        disabled={hasRequestBeenSent || isPending}
-                      >
-                        {hasRequestBeenSent ? (
-                          <>
-                            <CheckCircleIcon className="size-4 mr-2" />
-                            Request Sent
-                          </>
-                        ) : (
-                          <>
-                            <UserPlusIcon className="size-4 mr-2" />
-                            Send Friend Request
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      </div>
+                    </Button>
+                  }
+                />
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 };

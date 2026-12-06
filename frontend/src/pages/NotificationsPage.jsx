@@ -1,148 +1,129 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { acceptFriendRequest, getFriendRequests } from "../lib/api";
-import { BellIcon, ClockIcon, MessageSquareIcon, UserCheckIcon } from "lucide-react";
-import NoNotificationsFound from "../components/NoNotificationsFound";
+import { Link } from "react-router";
+import { Bell, CheckCircle2, Clock } from "lucide-react";
+import toast from "react-hot-toast";
+import {
+  useAcceptFriendRequest,
+  useFriendRequests,
+} from "../hooks/useUsers";
+import { FriendRequestCard } from "../components/friends/FriendRequestCard";
+import { Avatar } from "../components/ui/Avatar";
+import { EmptyState } from "../components/ui/EmptyState";
+import { Skeleton } from "../components/ui/Skeleton";
+import { formatRelativeTime } from "../lib/utils";
 
 const NotificationsPage = () => {
-  const queryClient = useQueryClient();
+  const { data, isLoading } = useFriendRequests();
+  const acceptMutation = useAcceptFriendRequest();
 
-  const { data: friendRequests, isLoading } = useQuery({
-    queryKey: ["friendRequests"],
-    queryFn: getFriendRequests,
-  });
+  const incoming = data?.incomingReqs ?? [];
+  const accepted = data?.acceptedReqs ?? [];
 
-  const {mutate: acceptRequestMutation, isPending} = useMutation({
-    mutationFn: acceptFriendRequest,
-    onSuccess: () => {
-      queryClient.invalidateQueries({queryKey: ["friendRequests"]}),
-      queryClient.invalidateQueries({queryKey: ["friends"]})
-    }
-  });
-
-  const incomingRequests = friendRequests?.incomingReqs || [];
-  const acceptedRequests = friendRequests?.acceptedReqs || [];
+  const onAccept = (requestId) =>
+    acceptMutation.mutate(requestId, {
+      onSuccess: () => toast.success("Friend request accepted."),
+      onError: (error) =>
+        toast.error(
+          error?.response?.data?.message || "Could not accept the request.",
+        ),
+    });
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      <div className="container mx-auto max-w-4xl space-y-8">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-6">
-          Notifications
-        </h1>
+    <div className="page-container max-w-3xl space-y-8">
+      <header>
+        <h1 className="text-h1">Notifications</h1>
+        <p className="mt-1 text-body text-content-secondary">
+          Friend requests and new connections.
+        </p>
+      </header>
 
-        {isLoading ? (
-          <div className="flex justify-center py-12">
-            <span className="loading loading-spinner loading-lg"></span>
-          </div>
-        ) : (
-          <>
-            {incomingRequests.length > 0 && (
-              <section className="space-y-4">
-                <h2 className="text-xl font-semibold flex items-center gap-2">
-                  <UserCheckIcon className="h-5 w-5 text-primary" />
-                  Friend Requests
-                  <span className="badge badge-primary ml-2">
-                    {incomingRequests.length}
-                  </span>
-                </h2>
+      {isLoading ? (
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <Skeleton key={index} className="h-20 w-full rounded-lg" />
+          ))}
+        </div>
+      ) : incoming.length === 0 && accepted.length === 0 ? (
+        <EmptyState
+          icon={Bell}
+          title="Nothing new"
+          description="When someone sends you a friend request, it will show up here."
+          action={
+            <Link
+              to="/discover"
+              className="text-caption font-medium text-accent-strong hover:underline"
+            >
+              Find people to connect with
+            </Link>
+          }
+        />
+      ) : (
+        <>
+          {incoming.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="flex items-center gap-2 text-h3">
+                Friend requests
+                <span className="rounded-full bg-accent-soft px-2 py-0.5 text-caption font-medium text-accent-strong">
+                  {incoming.length}
+                </span>
+              </h2>
+              <div className="space-y-2.5">
+                {incoming.map((request) => (
+                  <FriendRequestCard
+                    key={request._id}
+                    user={request.sender}
+                    accepting={
+                      acceptMutation.isPending &&
+                      acceptMutation.variables === request._id
+                    }
+                    onAccept={() => onAccept(request._id)}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
 
-                <div className="space-y-3">
-                  {incomingRequests.map((request) => (
-                    <div
-                      key={request._id}
-                      className="card bg-base-200 shadow-sm hover:shadow-md transition-shadow"
-                    >
-                      <div className="card-body p-4">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className="avatar w-14 h-14 rounded-full bg-base-300">
-                              <img
-                                src={request.sender.profilePic}
-                                alt={request.sender.fullName}
-                              />
-                            </div>
-                            <div>
-                              <h3 className="font-semibold">
-                                {request.sender.fullName}
-                              </h3>
-                              <div className="flex flex-wrap gap-1.5 mt-1">
-                                <span className="badge badge-secondary badge-sm">
-                                  Native: {request.sender.nativeLanguage}
-                                </span>
-                                <span className="badge badge-outline badge-sm">
-                                  Learning: {request.sender.learningLanguage}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-
-                          <button
-                            className="btn btn-primary btn-sm"
-                            onClick={() => acceptRequestMutation(request._id)}
-                            disabled={isPending}
-                          >
-                            Accept
-                          </button>
-                        </div>
-                      </div>
+          {accepted.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="flex items-center gap-2 text-h3">
+                <CheckCircle2
+                  className="size-4 text-success"
+                  aria-hidden="true"
+                />
+                New connections
+              </h2>
+              <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+                {accepted.map((request) => (
+                  <li key={request._id} className="flex items-center gap-3 p-3.5">
+                    <Avatar
+                      src={request.recipient?.profilePic}
+                      name={request.recipient?.fullName}
+                      size="sm"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-body text-content">
+                        <span className="font-medium">
+                          {request.recipient?.fullName}
+                        </span>{" "}
+                        accepted your friend request
+                      </p>
+                      <p className="flex items-center gap-1 text-micro text-content-secondary">
+                        <Clock className="size-3" aria-hidden="true" />
+                        {formatRelativeTime(request.updatedAt)}
+                      </p>
                     </div>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* ACCEPTED REQS NOTIFICATONS */}
-            {acceptedRequests.length > 0 && (
-              <section className="space-y-4">
-                <h2 className="text-xl font-semibold flex items-center gap-2">
-                  <BellIcon className="h-5 w-5 text-success" />
-                  New Connections
-                </h2>
-
-                <div className="space-y-3">
-                  {acceptedRequests.map((notification) => (
-                    <div
-                      key={notification._id}
-                      className="card bg-base-200 shadow-sm"
+                    <Link
+                      to={`/chat/${request.recipient?._id}`}
+                      className="text-caption font-medium text-accent-strong hover:underline"
                     >
-                      <div className="card-body p-4">
-                        <div className="flex items-start gap-3">
-                          <div className="avatar mt-1 size-10 rounded-full">
-                            <img
-                              src={notification.recipient.profilePic}
-                              alt={notification.recipient.fullName}
-                            />
-                          </div>
-                          <div className="flex-1">
-                            <h3 className="font-semibold">
-                              {notification.recipient.fullName}
-                            </h3>
-                            <p className="text-sm my-1">
-                              {notification.recipient.fullName} accepted your
-                              friend request
-                            </p>
-                            <p className="text-xs flex items-center opacity-70">
-                              <ClockIcon className="h-3 w-3 mr-1" />
-                              Recently
-                            </p>
-                          </div>
-                          <div className="badge badge-success">
-                            <MessageSquareIcon className="h-3 w-3 mr-1" />
-                            New Friend
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {incomingRequests.length === 0 && acceptedRequests.length === 0 && (
-              <NoNotificationsFound />
-            )}
-          </>
-        )}
-      </div>
+                      Message
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
     </div>
   );
 };
